@@ -375,3 +375,66 @@ def test_every_played_gameweek_has_fixtures_in_the_payload():
         assert any(f["started"] for f in games), gw
         for f in games:
             assert f["home"] and f["away"] and f["home_code"] and f["away_code"], (gw, f)
+
+
+def test_lock_state_covers_every_combination():
+    """Points settle early only when the side still in play cannot catch up.
+
+    Neither total can fall, so: a lead with the clubs finished is safe, a
+    deficit with the scorers finished is safe, and a draw is never safe
+    until both are done.
+    """
+    lock = standings.lock_state
+    # nothing finished: anything can happen
+    for gs, ga in ((3, 1), (1, 3), (2, 2)):
+        assert lock(gs, ga, False, False) is None, (gs, ga)
+    # both finished: always settled, whatever the score
+    for gs, ga in ((3, 1), (1, 3), (2, 2)):
+        assert lock(gs, ga, True, True) == "played out", (gs, ga)
+    # winning, clubs done -> safe; winning, only scorers done -> not safe,
+    # because the clubs can still concede
+    assert lock(3, 1, False, True)
+    assert lock(3, 1, True, False) is None
+    # losing, scorers done -> safe; losing, only clubs done -> not safe,
+    # because the scorers can still score
+    assert lock(1, 3, True, False)
+    assert lock(1, 3, False, True) is None
+    # a draw never locks early, either way round
+    assert lock(2, 2, True, False) is None
+    assert lock(2, 2, False, True) is None
+
+
+def test_locked_points_can_never_contradict_the_result():
+    """Whatever still has to happen, a locked week keeps its result.
+
+    Simulated by letting the open side run up to five more goals.
+    """
+    lock = standings.lock_state
+
+    def outcome(gs, ga):
+        return "W" if gs > ga else ("D" if gs == ga else "L")
+
+    for gs in range(6):
+        for ga in range(6):
+            for gs_final in (False, True):
+                for ga_final in (False, True):
+                    if not lock(gs, ga, gs_final, ga_final):
+                        continue
+                    start = outcome(gs, ga)
+                    for extra in range(1, 6):
+                        later_gs = gs if gs_final else gs + extra
+                        later_ga = ga if ga_final else ga + extra
+                        assert outcome(later_gs, later_ga) == start, (
+                            gs, ga, gs_final, ga_final, extra)
+
+
+def test_every_week_reports_whether_its_points_are_locked():
+    data = standings.build()
+    for m in data["managers"]:
+        for w in m["weeks"]:
+            assert w["points_locked"] == (w["locked_reason"] is not None)
+            assert w["points_locked"] == (
+                standings.lock_state(w["gs"], w["ga"], w["gs_final"], w["ga_final"])
+                is not None)
+            if w["complete"]:
+                assert w["points_locked"], (m["manager"], w["gameweek"])

@@ -125,6 +125,30 @@ def _finished_clubs(fixtures):
     return out
 
 
+def lock_state(gs, ga, gs_final, ga_final):
+    """Why a week's points are already settled, or None if they can move.
+
+    Neither total can fall: a scorer cannot un-score and a club cannot
+    un-concede. So the points are decided before the week is over whenever
+    the side still in play cannot overturn the result.
+
+      - both sides done .......... the week has simply played out
+      - GA done and GS > GA ...... a win; GS can only climb further ahead
+      - GS done and GS < GA ...... a loss; GA can only climb further ahead
+
+    A draw never locks early -- either side moving breaks it. Goals can
+    still change in the locked cases, which matters because the table
+    breaks ties on GS, so only the POINTS are settled.
+    """
+    if gs_final and ga_final:
+        return "played out"
+    if ga_final and gs > ga:
+        return "winning with both clubs finished -- GS can only rise"
+    if gs_final and gs < ga:
+        return "losing with every scorer finished -- GA can only rise"
+    return None
+
+
 def clubs_at(manager, gameweek):
     """The (GK club, DEF club) in force that gameweek.
 
@@ -240,14 +264,17 @@ def build(ttl=fpl.CACHE_TTL):
             gk_club, def_club = clubs_at(m, gw)
             ga = (conceded.get(gk_club, {}).get(gw, 0)
                   + conceded.get(def_club, {}).get(gw, 0))
-            involved = {gk_club, def_club}
-            for pick in squad["picks"]:
-                if pick != OWN_GOALS and pick[0] in player_club:
-                    involved.add(player_club[pick[0]])
             done = done_clubs.get(gw, set())
-            pending = sorted(c for c in involved if c not in done)
+            scorer_clubs = {player_club[pick[0]] for pick in squad["picks"]
+                            if pick != OWN_GOALS and pick[0] in player_club}
             holds_own = any(p == OWN_GOALS for p in squad["picks"])
             own_pending = holds_own and not all_done.get(gw, False)
+            pending = sorted(c for c in scorer_clubs | {gk_club, def_club}
+                             if c not in done)
+
+            gs_final = not (scorer_clubs - done) and not own_pending
+            ga_final = gk_club in done and def_club in done
+            locked = lock_state(gs, ga, gs_final, ga_final)
             weeks.append({
                 "gameweek": gw,
                 "gs": gs,
@@ -255,6 +282,10 @@ def build(ttl=fpl.CACHE_TTL):
                 "result": "W" if gs > ga else ("D" if gs == ga else "L"),
                 "provisional": not status.get(gw, {}).get("finished", False),
                 "complete": not pending and not own_pending,
+                "points_locked": locked is not None,
+                "locked_reason": locked,
+                "gs_final": gs_final,
+                "ga_final": ga_final,
                 "pending": pending,
                 "own_pending": own_pending,
                 "scorers": [

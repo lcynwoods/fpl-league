@@ -298,9 +298,14 @@
   /* A manager whose week is not settled yet -- some of their clubs are still
      to play, so the result can still move. */
   td.name.pending { color: var(--series-1); }
-  td.name.pending .dotp {
+  td.name .dotp {
     display: inline-block; width: 5px; height: 5px; border-radius: 50%;
     background: var(--series-1); vertical-align: 2px; margin-left: 5px;
+  }
+  /* points safe, goals still moving -- the table breaks ties on goals */
+  td.name .dotp.locked {
+    background: transparent; border: 1.5px solid var(--text-muted);
+    width: 6px; height: 6px;
   }
 
   .fx { padding: 10px 18px 4px; display: grid; gap: 6px;
@@ -518,20 +523,32 @@ function readHash() {
 const sign = (n) => (n > 0 ? "+" : "") + n;
 const cls = (n) => (n > 0 ? "pos" : n < 0 ? "neg" : "zero");
 
-/* A manager's week is settled once every club that can move their score has
-   finished playing: their own two clubs, the clubs of all seven picks, and --
-   if they hold Own Goals -- the whole division, since any own goal counts. */
-const unsettled = (r) => r.weeks.filter((w) => w.complete === false);
+/* Black once the POINTS cannot change, blue while they still can.
+
+   Neither total can fall, so a week can be decided before it is over: a
+   lead with both clubs finished can only grow, and a deficit with every
+   scorer finished can only widen. A hollow dot marks those -- the points
+   are safe but the goals are not, and the table breaks ties on goals. */
+const unsettled = (r) => r.weeks.filter((w) => w.points_locked === false);
+const stillMoving = (r) => r.weeks.filter((w) => w.points_locked && !w.complete);
 const nameClass = (r) => "name" + (unsettled(r).length ? " pending" : "");
-const settledDot = (r) => (unsettled(r).length ? '<span class="dotp"></span>' : "");
+const settledDot = (r) =>
+  unsettled(r).length ? '<span class="dotp"></span>'
+  : stillMoving(r).length ? '<span class="dotp locked"></span>' : "";
 function nameTip(r) {
   const open = unsettled(r);
-  if (!open.length) return "All their players have played \u2014 result confirmed";
-  return open.map((w) => {
-    const bits = (w.pending || []).slice();
-    if (w.own_pending) bits.push("the rest of the division (Own Goals)");
-    return `GW${w.gameweek}: still to play \u2014 ${bits.join(", ") || "\u2014"}`;
-  }).join("\n");
+  if (open.length) {
+    return open.map((w) => {
+      const bits = (w.pending || []).slice();
+      if (w.own_pending) bits.push("the rest of the division (Own Goals)");
+      return `GW${w.gameweek}: still to play \u2014 ${bits.join(", ") || "\u2014"}`;
+    }).join("\n");
+  }
+  const moving = stillMoving(r);
+  if (!moving.length) return "All their players have played \u2014 result confirmed";
+  return moving.map((w) =>
+    `GW${w.gameweek}: ${w.gs}\u2013${w.ga} ${w.result} is already safe `
+    + `(${w.locked_reason}), but the goals can still change`).join("\n");
 }
 
 function render() {
@@ -631,7 +648,8 @@ function renderFixtures() {
   $("fx-note").textContent = done === games.length
     ? "All " + games.length + " fixtures complete."
     : `${done} of ${games.length} complete${live ? ", " + live + " in progress" : ""} \u2014 `
-      + "managers shown in blue are still waiting on one of their clubs.";
+      + "managers in blue can still see their points change; a hollow dot "
+      + "means the points are safe but the goals are not.";
 }
 
 const kickoff = (iso) => new Date(iso).toLocaleString(undefined,
