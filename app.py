@@ -142,10 +142,6 @@ class Handler(BaseHTTPRequestHandler):
             out = {
                 "weeks": span,
                 "clubs": insights.club_stats(span),
-                "value": insights.squad_value(data, span),
-                "transfers": insights.transfer_hindsight(data),
-                "ownership": insights.ownership(data, span),
-                "expected": insights.expected_goals(data, span),
                 "palette": insights.palette(),
                 "availability": insights.availability(),
                 "upcoming": insights.upcoming(),

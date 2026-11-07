@@ -320,3 +320,58 @@ def test_club_history_does_not_rescore_played_weeks():
               for mg in after["managers"] for w in mg["weeks"]}.items()
              if k in before and before[k] != v}
     assert not moved, moved
+
+
+def test_a_week_is_settled_only_when_every_relevant_club_has_finished():
+    """The colour of a manager's name rests on this, so pin it.
+
+    A week counts as settled once their two clubs and the clubs of all
+    seven picks have finished -- and, for an Own Goals holder, the whole
+    division, since any own goal anywhere scores for them.
+    """
+    data = standings.build()
+    league = standings.load_league()
+    fixtures = standings.fixtures_by_gameweek()
+    done = standings._finished_clubs(fixtures)
+    boot = fpl.bootstrap()
+    club_of = {t["id"]: t["name"] for t in boot["teams"]}
+    player_club = {e["id"]: club_of[e["team"]] for e in boot["elements"]}
+
+    for m in data["managers"]:
+        mgr = league["managers"][m["manager"]]
+        for w in m["weeks"]:
+            gw = w["gameweek"]
+            squad = standings._squad_at(mgr["squads"], gw)
+            want = set(standings.clubs_at(mgr, gw))
+            for pick in squad["picks"]:
+                if pick != standings.OWN_GOALS and pick[0] in player_club:
+                    want.add(player_club[pick[0]])
+            missing = sorted(c for c in want if c not in done.get(gw, set()))
+            assert w["pending"] == missing, (m["manager"], gw)
+            holds_own = any(p == standings.OWN_GOALS for p in squad["picks"])
+            all_done = all(f["finished"] for f in fixtures[gw])
+            assert w["own_pending"] == (holds_own and not all_done), (m["manager"], gw)
+            assert w["complete"] == (not missing and not w["own_pending"]), (m["manager"], gw)
+
+
+def test_a_finished_gameweek_settles_every_manager():
+    """If every fixture of a week is done, nobody is left waiting."""
+    data = standings.build()
+    fixtures = standings.fixtures_by_gameweek()
+    for gw in data["played"]:
+        if not all(f["finished"] for f in fixtures[gw]):
+            continue
+        for m in data["managers"]:
+            for w in m["weeks"]:
+                if w["gameweek"] == gw:
+                    assert w["complete"], (m["manager"], gw, w["pending"])
+
+
+def test_every_played_gameweek_has_fixtures_in_the_payload():
+    data = standings.build()
+    for gw in data["played"]:
+        games = data["fixtures"].get(gw)
+        assert games, gw
+        assert any(f["started"] for f in games), gw
+        for f in games:
+            assert f["home"] and f["away"] and f["home_code"] and f["away_code"], (gw, f)

@@ -295,6 +295,29 @@
   .nlbl { font-size: 12px; fill: var(--text-secondary); }
   .note { font-size: 12px; color: var(--text-muted); padding: 0 18px 15px; margin: 0; }
 
+  /* A manager whose week is not settled yet -- some of their clubs are still
+     to play, so the result can still move. */
+  td.name.pending { color: var(--series-1); }
+  td.name.pending .dotp {
+    display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--series-1); vertical-align: 2px; margin-left: 5px;
+  }
+
+  .fx { padding: 10px 18px 4px; display: grid; gap: 6px;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .fxrow { display: flex; align-items: center; gap: 8px; font-size: 13px;
+           padding: 6px 10px; background: var(--surface-2);
+           border: 1px solid var(--border); border-radius: 8px; }
+  .fxrow .t { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+  .fxrow .t.away { flex-direction: row-reverse; }
+  .fxrow .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fxrow .sc { font-variant-numeric: tabular-nums; font-weight: 700;
+               min-width: 48px; text-align: center; color: var(--text-primary); }
+  .fxrow .ko { min-width: 48px; text-align: center; font-size: 12px; color: var(--text-muted); }
+  .fxrow.live { border-color: var(--warn); }
+  .fxrow.live .sc { color: var(--warn); }
+  .fxrow.done .nm.win { font-weight: 650; }
+
   .tw { padding: 12px 18px 16px; font-size: 14px; }
   .tw .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
   .tw select, .tw input {
@@ -396,6 +419,12 @@
       conceded (GA). Win 3, draw 1. Click a row for the week-by-week detail.</p>
   </div>
 
+  <div class="card">
+    <h2 id="fx-title">Fixtures</h2>
+    <div id="fixtures" class="fx"></div>
+    <p class="note" id="fx-note"></p>
+  </div>
+
   <div class="card" id="tw-card">
     <h2>Transfer window <span style="text-transform:none;letter-spacing:0;font-weight:400">&mdash; up to three scorers in and out; the clubs stay</span></h2>
     <div id="tw" class="tw">loading&hellip;</div>
@@ -409,11 +438,6 @@
   <div class="card" id="robot-card">
     <h2>Robot manager <span style="text-transform:none;letter-spacing:0;font-weight:400">&mdash; the best squad anyone could have picked</span></h2>
     <div id="robot" class="robot">loading&hellip;</div>
-  </div>
-
-  <div class="card">
-    <h2>Value &amp; hindsight</h2>
-    <div id="insights" class="robot">loading&hellip;</div>
   </div>
 
   <div class="card">
@@ -494,6 +518,22 @@ function readHash() {
 const sign = (n) => (n > 0 ? "+" : "") + n;
 const cls = (n) => (n > 0 ? "pos" : n < 0 ? "neg" : "zero");
 
+/* A manager's week is settled once every club that can move their score has
+   finished playing: their own two clubs, the clubs of all seven picks, and --
+   if they hold Own Goals -- the whole division, since any own goal counts. */
+const unsettled = (r) => r.weeks.filter((w) => w.complete === false);
+const nameClass = (r) => "name" + (unsettled(r).length ? " pending" : "");
+const settledDot = (r) => (unsettled(r).length ? '<span class="dotp"></span>' : "");
+function nameTip(r) {
+  const open = unsettled(r);
+  if (!open.length) return "All their players have played \u2014 result confirmed";
+  return open.map((w) => {
+    const bits = (w.pending || []).slice();
+    if (w.own_pending) bits.push("the rest of the division (Own Goals)");
+    return `GW${w.gameweek}: still to play \u2014 ${bits.join(", ") || "\u2014"}`;
+  }).join("\n");
+}
+
 function render() {
   const d = DATA, weeks = selected();
   syncHash();
@@ -539,7 +579,7 @@ function render() {
     return `
     <tr data-m="${r.manager}" aria-expanded="${open}" class="${r.rank === 1 ? "leader" : ""}">
       <td class="rank">${r.rank <= 3 ? `<span class="medal ${["", "s", "b"][r.rank - 1]}">${r.rank}</span>` : r.rank}</td>
-      <td class="name">${SWATCH(r.manager)}${r.manager}${CROWN(r.manager)}${moveMark(hist, r.manager)}</td>
+      <td class="${nameClass(r)}" title="${nameTip(r)}">${SWATCH(r.manager)}${r.manager}${CROWN(r.manager)}${moveMark(hist, r.manager)}${settledDot(r)}</td>
       <td class="clubs" title="${clubTip(r.src.gk_club)}&#10;&#10;${clubTip(r.src.def_club)}">${clubPair(r.src.gk_club, r.src.def_club)}</td>
       <td class="pts">${r.pts}</td>
       <td class="${r.gs ? "" : "zero"}">${r.gs}</td>
@@ -552,10 +592,50 @@ function render() {
     </tr>` + (open ? detail(r) : "");
   }).join("");
 
+  renderFixtures();
   chart(table);
   loadRobot();
   loadInsights();
 }
+
+/* Fixtures for the gameweek being looked at. With the whole season
+   selected, show the latest one that has a result. */
+function renderFixtures() {
+  const gw = WEEK === "all"
+    ? (DATA.played.length ? DATA.played[DATA.played.length - 1] : DATA.first_gameweek)
+    : WEEK;
+  const games = (DATA.fixtures || {})[gw] || [];
+  $("fx-title").textContent = "Fixtures \u2014 GW" + gw;
+  if (!games.length) {
+    $("fixtures").innerHTML = "";
+    $("fx-note").textContent = "No fixtures listed for GW" + gw + ".";
+    return;
+  }
+  const crest = (code) => `<img class="crest" src="/asset/badge/${code}" alt="" loading="lazy">`;
+  $("fixtures").innerHTML = games.map((f) => {
+    const live = f.started && !f.finished;
+    const cls = f.finished ? "done" : (live ? "live" : "");
+    const mid = f.started
+      ? `<span class="sc">${f.home_score}\u2013${f.away_score}</span>`
+      : `<span class="ko">${f.kickoff ? kickoff(f.kickoff) : "TBC"}</span>`;
+    const hw = f.finished && f.home_score > f.away_score ? " win" : "";
+    const aw = f.finished && f.away_score > f.home_score ? " win" : "";
+    return `<div class="fxrow ${cls}" title="${f.home} v ${f.away}${live ? " \u2014 in progress" : ""}">
+      <span class="t">${crest(f.home_code)}<span class="nm${hw}">${f.home_short}</span></span>
+      ${mid}
+      <span class="t away">${crest(f.away_code)}<span class="nm${aw}">${f.away_short}</span></span>
+    </div>`;
+  }).join("");
+  const done = games.filter((f) => f.finished).length;
+  const live = games.filter((f) => f.started && !f.finished).length;
+  $("fx-note").textContent = done === games.length
+    ? "All " + games.length + " fixtures complete."
+    : `${done} of ${games.length} complete${live ? ", " + live + " in progress" : ""} \u2014 `
+      + "managers shown in blue are still waiting on one of their clubs.";
+}
+
+const kickoff = (iso) => new Date(iso).toLocaleString(undefined,
+  { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
 function renderPodium(table, hist) {
   const card = $("podium-card");
@@ -793,7 +873,6 @@ async function loadInsights() {
     FACT = Math.floor(Date.now() / 86400000) % Math.max(out.facts.length, 1);
     renderFact();
     renderWatch();
-    renderInsights();
     render();                      // repaint so the club hovers have data
   } catch (err) {
     $("insights").innerHTML = `<span class="caveat">could not load: ${err.message}</span>`;
@@ -858,54 +937,6 @@ function renderWatch() {
                 `GW${s.gameweek}: ${s.blanks.length ? "blank for " + s.blanks.join(", ") : ""}${
                   s.doubles.length ? " double for " + s.doubles.join(", ") : ""}`).join("; ") + "."
             : " No blank or double gameweeks in the next six."}</p>
-      </div>
-    </div>`;
-}
-
-function renderInsights() {
-  if (!INSIGHTS) return;
-  const v = INSIGHTS.value, t = INSIGHTS.transfers.filter((x) => x.in.length || x.out.length);
-  const moved = t.filter((x) => x.swing !== 0);
-  $("insights").innerHTML = `
-    <div class="cols">
-      <div>
-        <h4 class="minih">Goals per &pound;m spent</h4>
-        <table class="mini">
-          <thead><tr><th>Manager</th><th>Goals</th><th>Spend</th><th>Per &pound;m</th><th>Blanks</th></tr></thead>
-          <tbody>${v.map((r) => `<tr>
-            <td class="k">${r.manager}${CROWN(r.manager)}</td><td>${r.goals}</td>
-            <td>\u00a3${r.spend}m</td><td class="k">${r.per_m.toFixed(3)}</td>
-            <td title="${r.blanks.map(blankLabel).join("\n") || "none"}">${r.blanks.length}</td></tr>`).join("")}
-          </tbody></table>
-      </div>
-      <div>
-        <h4 class="minih">Goals against expected (xG)</h4>
-        <table class="mini">
-          <thead><tr><th>Manager</th><th>Goals</th><th>xG</th><th>vs xG</th></tr></thead>
-          <tbody>${(INSIGHTS.expected || []).map((r) => `<tr>
-            <td class="k">${r.manager}</td>
-            <td title="${r.has_own_pick ? r.goals_from_play + " in play + " + r.own_goals + " own goals" : "all in play"}">${r.goals}</td>
-            <td>${r.xg.toFixed(2)}</td>
-            <td class="${r.delta > 0 ? "pos" : r.delta < 0 ? "neg" : "zero"}">${r.delta > 0 ? "+" : ""}${r.delta.toFixed(2)}</td>
-            </tr>`).join("")}
-          </tbody></table>
-        <p class="caveat">xG rates the chances a squad created. Scoring above it is
-          finishing or luck; below it is chances going begging. Own goals carry no xG
-          and are left out of the comparison.</p>
-      </div>
-      <div>
-        <h4 class="minih">Did the transfer pay?</h4>
-        <table class="mini">
-          <thead><tr><th>Manager</th><th>In</th><th>Goals</th><th>If kept</th><th>Swing</th></tr></thead>
-          <tbody>${t.map((r) => `<tr>
-            <td class="k">${r.manager}</td>
-            <td style="text-align:left;color:var(--text-muted)">${r.in.join(", ") || "\u2014"}</td>
-            <td>${r.goals}</td><td>${r.goals_if_kept}</td>
-            <td class="${r.swing > 0 ? "pos" : r.swing < 0 ? "neg" : "zero"}">${r.swing > 0 ? "+" : ""}${r.swing}</td>
-            </tr>`).join("")}
-          </tbody></table>
-        <p class="caveat">Scored with the squad they moved to, against the one they left.
-          ${moved.length ? "" : "No transfer has changed anyone's points yet."}</p>
       </div>
     </div>`;
 }

@@ -88,6 +88,43 @@ def _squad_at(squads, gameweek):
     return max(live, key=lambda s: s["from"]) if live else None
 
 
+def fixtures_by_gameweek(ttl=fpl.CACHE_TTL):
+    """{gameweek: [fixture]} with the scoreline, kick-off and whether it is done."""
+    teams = {t["id"]: t for t in fpl.bootstrap(ttl)["teams"]}
+    out = {}
+    for f in sorted(fpl.fixtures(ttl),
+                    key=lambda f: (f["event"] or 0, f["kickoff_time"] or "")):
+        if f["event"] is None:
+            continue
+        out.setdefault(f["event"], []).append({
+            "home": teams[f["team_h"]]["name"],
+            "away": teams[f["team_a"]]["name"],
+            "home_short": teams[f["team_h"]]["short_name"],
+            "away_short": teams[f["team_a"]]["short_name"],
+            "home_code": teams[f["team_h"]]["code"],
+            "away_code": teams[f["team_a"]]["code"],
+            "home_score": f["team_h_score"],
+            "away_score": f["team_a_score"],
+            "started": f["team_h_score"] is not None,
+            "finished": bool(f["finished"]),
+            "kickoff": f["kickoff_time"],
+        })
+    return out
+
+
+def _finished_clubs(fixtures):
+    """{gameweek: set of clubs whose fixture that week has finished}."""
+    out = {}
+    for gw, games in fixtures.items():
+        done = set()
+        for f in games:
+            if f["finished"]:
+                done.add(f["home"])
+                done.add(f["away"])
+        out[gw] = done
+    return out
+
+
 def clubs_at(manager, gameweek):
     """The (GK club, DEF club) in force that gameweek.
 
@@ -169,6 +206,16 @@ def build(ttl=fpl.CACHE_TTL):
 
     status = fpl.gameweeks(ttl)
     conceded = conceded_by_club(ttl)
+    fixtures = fixtures_by_gameweek(ttl)
+    done_clubs = _finished_clubs(fixtures)
+    # A week is only settled for a manager once every club that can move
+    # their score has finished playing -- their own two clubs, the clubs of
+    # all seven picks, and, if they hold Own Goals, the whole division.
+    boot = fpl.bootstrap(ttl)
+    club_of = {t["id"]: t["name"] for t in boot["teams"]}
+    player_club = {e["id"]: club_of[e["team"]] for e in boot["elements"]}
+    all_done = {gw: all(f["finished"] for f in games)
+                for gw, games in fixtures.items()}
 
     # Gameweeks with any result at all, from the league's own start.
     played = sorted({gw for club in conceded.values() for gw in club if gw >= first})
@@ -193,12 +240,23 @@ def build(ttl=fpl.CACHE_TTL):
             gk_club, def_club = clubs_at(m, gw)
             ga = (conceded.get(gk_club, {}).get(gw, 0)
                   + conceded.get(def_club, {}).get(gw, 0))
+            involved = {gk_club, def_club}
+            for pick in squad["picks"]:
+                if pick != OWN_GOALS and pick[0] in player_club:
+                    involved.add(player_club[pick[0]])
+            done = done_clubs.get(gw, set())
+            pending = sorted(c for c in involved if c not in done)
+            holds_own = any(p == OWN_GOALS for p in squad["picks"])
+            own_pending = holds_own and not all_done.get(gw, False)
             weeks.append({
                 "gameweek": gw,
                 "gs": gs,
                 "ga": ga,
                 "result": "W" if gs > ga else ("D" if gs == ga else "L"),
                 "provisional": not status.get(gw, {}).get("finished", False),
+                "complete": not pending and not own_pending,
+                "pending": pending,
+                "own_pending": own_pending,
                 "scorers": [
                     {"name": "Own Goals" if pick == OWN_GOALS else pick[1],
                      "goals": own.get(gw, 0) if pick == OWN_GOALS
@@ -227,6 +285,7 @@ def build(ttl=fpl.CACHE_TTL):
         "played": played,
         "provisional": [gw for gw in played if not status.get(gw, {}).get("finished")],
         "adjustments": adjustments,
+        "fixtures": fixtures,
         "managers": managers,
     }
 
