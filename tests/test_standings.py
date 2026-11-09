@@ -190,11 +190,25 @@ def test_the_reassigned_goal_is_still_missing_from_the_api():
 
 
 def test_in_progress_gameweek_is_flagged_provisional():
+    """Provisional means "matches still to come", not "not yet data-checked".
+
+    A round whose last match has been played is done as far as the league
+    is concerned: the goals cannot move. FPL's own event flag waits for
+    the data check and so lagged by hours; it is kept only as a backstop
+    for a week whose fixtures never complete.
+    """
     data = standings.build()
     status = fpl.gameweeks()
+    fixtures = standings.fixtures_by_gameweek()
     for m in data["managers"]:
         for w in m["weeks"]:
-            assert w["provisional"] == (not status[w["gameweek"]]["finished"])
+            gw = w["gameweek"]
+            over = (all(f["finished"] for f in fixtures[gw])
+                    or status[gw]["finished"])
+            assert w["provisional"] == (not over), (m["manager"], gw)
+    assert data["provisional"] == [gw for gw in data["played"]
+                                   if not all(f["finished"] for f in fixtures[gw])
+                                   and not status[gw]["finished"]]
 
 
 def test_results_follow_from_goals():
@@ -320,6 +334,35 @@ def test_club_history_does_not_rescore_played_weeks():
               for mg in after["managers"] for w in mg["weeks"]}.items()
              if k in before and before[k] != v}
     assert not moved, moved
+
+
+def test_a_match_counts_as_played_at_full_time_not_at_the_data_check():
+    """The bug this guards: every name stayed blue until the round ended.
+
+    FPL raises "finished_provisional" at full time and "finished" only
+    once the match data has been checked, hours later and sometimes not
+    until the rest of the round is in. Keying the colours off "finished"
+    left a manager's week unsettled long after their last player had
+    walked off.
+    """
+    assert standings._played_out({"finished": False, "finished_provisional": True})
+    assert standings._played_out({"finished": True, "finished_provisional": False})
+    assert standings._played_out({"finished": True, "finished_provisional": True})
+    assert not standings._played_out({"finished": False,
+                                      "finished_provisional": False})
+    assert not standings._played_out({"finished": False})
+
+
+def test_the_fixture_payload_agrees_with_the_api_on_what_is_played():
+    """And the payload the browser sees must use that rule, not the raw flag."""
+    raw = {}
+    for f in fpl.fixtures():
+        if f["event"] is not None:
+            raw.setdefault(f["event"], []).append(f)
+    for gw, games in standings.fixtures_by_gameweek().items():
+        want = [standings._played_out(f) for f in
+                sorted(raw[gw], key=lambda f: f["kickoff_time"] or "")]
+        assert [f["finished"] for f in games] == want, gw
 
 
 def test_a_week_is_settled_only_when_every_relevant_club_has_finished():

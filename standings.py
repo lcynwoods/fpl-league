@@ -88,6 +88,19 @@ def _squad_at(squads, gameweek):
     return max(live, key=lambda s: s["from"]) if live else None
 
 
+def _played_out(fixture):
+    """Whether a raw API fixture has been played to the end.
+
+    FPL sets "finished_provisional" the moment the referee blows up, but
+    leaves "finished" false until the match data has been checked, which
+    can be a couple of hours later and sometimes waits for the rest of the
+    round. Goals are settled at full time either way -- the check moves
+    bonus points, not the scoreline -- so the provisional flag is the one
+    that answers "has this match been played?".
+    """
+    return bool(fixture["finished"] or fixture.get("finished_provisional"))
+
+
 def fixtures_by_gameweek(ttl=fpl.CACHE_TTL):
     """{gameweek: [fixture]} with the scoreline, kick-off and whether it is done."""
     teams = {t["id"]: t for t in fpl.bootstrap(ttl)["teams"]}
@@ -106,14 +119,14 @@ def fixtures_by_gameweek(ttl=fpl.CACHE_TTL):
             "home_score": f["team_h_score"],
             "away_score": f["team_a_score"],
             "started": f["team_h_score"] is not None,
-            "finished": bool(f["finished"]),
+            "finished": _played_out(f),
             "kickoff": f["kickoff_time"],
         })
     return out
 
 
 def _finished_clubs(fixtures):
-    """{gameweek: set of clubs whose fixture that week has finished}."""
+    """{gameweek: set of clubs whose fixture that week has been played}."""
     out = {}
     for gw, games in fixtures.items():
         done = set()
@@ -241,6 +254,17 @@ def build(ttl=fpl.CACHE_TTL):
     all_done = {gw: all(f["finished"] for f in games)
                 for gw, games in fixtures.items()}
 
+    def settled(gw):
+        """Whether a gameweek is over, rather than merely data-checked.
+
+        FPL closes an event off hours after its last match, so asking the
+        event alone left the whole round marked "still being played" long
+        after the final whistle. The fixtures answer sooner. The event is
+        kept as a backstop for a week left hanging by a postponement,
+        whose fixture list never completes.
+        """
+        return bool(all_done.get(gw) or status.get(gw, {}).get("finished", False))
+
     # Gameweeks with any result at all, from the league's own start.
     played = sorted({gw for club in conceded.values() for gw in club if gw >= first})
     by_gw = goals_by_gameweek(played, adjustments, ttl)
@@ -280,7 +304,7 @@ def build(ttl=fpl.CACHE_TTL):
                 "gs": gs,
                 "ga": ga,
                 "result": "W" if gs > ga else ("D" if gs == ga else "L"),
-                "provisional": not status.get(gw, {}).get("finished", False),
+                "provisional": not settled(gw),
                 "complete": not pending and not own_pending,
                 "points_locked": locked is not None,
                 "locked_reason": locked,
@@ -314,7 +338,7 @@ def build(ttl=fpl.CACHE_TTL):
         "first_gameweek": first,
         "points": pts,
         "played": played,
-        "provisional": [gw for gw in played if not status.get(gw, {}).get("finished")],
+        "provisional": [gw for gw in played if not settled(gw)],
         "adjustments": adjustments,
         "fixtures": fixtures,
         "managers": managers,

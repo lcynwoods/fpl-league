@@ -40,7 +40,9 @@ ASSETS = {
     "player": ("https://resources.premierleague.com/premierleague/photos/players/110x140/p%s.png",
                "image/png", "png"),
 }
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+# A number on the command line picks the port; anything else is ignored,
+# so importing this module from the test runner does not trip over its flags.
+PORT = next((int(a) for a in sys.argv[1:] if a.isdigit()), 8000)
 
 
 class Handler(BaseHTTPRequestHandler):

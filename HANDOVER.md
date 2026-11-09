@@ -94,6 +94,16 @@ they are for.
 
 ## Things that will break, and when
 
+- **FPL has three different ideas of "finished", and only one of them
+  means full time.** A fixture raises `finished_provisional` at the
+  whistle but keeps `finished` false until the data check, which can be
+  hours later; an *event* stays unfinished until `data_checked` too, so
+  the round reads as "still being played" the morning after it ended.
+  `standings._played_out` and `standings.build.settled` exist to paper
+  over this, and everything downstream -- the name colours, the "still
+  being played" banner, the dashed results -- goes through them. Do not
+  reach for the raw flags. (This was a real bug: every manager's name
+  stayed blue until the whole round was data-checked.)
 - **The Bogle → Calvert-Lewin adjustment must be deleted when FPL catches
   up.** A panel re-awarded that GW4 goal (confirmed by Leeds, 16 Sep
   2026) but FPL still has the original attribution, so `teams.json`
