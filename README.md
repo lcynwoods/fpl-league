@@ -38,7 +38,7 @@ if any of it is wrong the tests fail rather than the table quietly lying.
 | file | what it holds |
 |---|---|
 | `teams.json` | every squad, as a **history** — each entry applies from its `from` gameweek, so past weeks score the players who were actually picked. Also the clubs, budgets, and any goals the league has re-attributed. |
-| `prices.json` | the league's own price list (players, clubs, Own Goals) and where each price came from: `pdf`, `derived` or `fpl`. |
+| `prices.json` | the league's official price list (players, clubs, Own Goals), built from *Transfer Window #1.1*. `price_source` is `pdf` for every entry — nothing is guessed or solved from the squads any more. |
 | `palette.json` | one colour per manager. Edit freely, then run `python3 tools/check_palette.py`. |
 | `rules.json` | unrelated to the league table — weights for the older per-player scoring CLI in `league.py`. |
 

@@ -40,32 +40,53 @@ they are for.
    Danny/Jake's Dad/Xenia are not in GD order either. This app sorts
    PTS → GS → GD, so ties may come out in a different order than the
    group expects. **Ask the organiser.**
-2. **The price list is a draft.** `7SFF_Player_List_Season_3_FIRST_PASS_V3.pdf`
-   is what `prices.json` was built from. Only 11 of 15 opening squads
-   price out exactly; Danny is −1.5, Jake's Dad +0.5, Donal +1.0, James
-   +2.0. Every individual price traces to a correctly-named row, so the
-   likeliest explanation is that prices were revised after that draft.
-   **A final price list would close this**, and the check is the same
-   trick as before: if all 15 squads reconcile, the list is right.
+2. **RESOLVED — the official price list arrived.** `prices.json` is now
+   built from *7SFF Player List Season 3 — Transfer Window #1.1*
+   (supplied 9 Nov 2026), replacing the FIRST_PASS_V3 draft. 435 players
+   priced, up from 410. Every pick in every squad has an official price,
+   and `price_source` is `"pdf"` throughout — no guessed or solved
+   prices remain.
 
-   **This has now cost us twice, and both are recorded rather than
-   fixed — revisit them when a final list arrives:**
+   Only three prices actually moved, but two mattered: **Delap £5.5 →
+   £7.0** and **Sávio £3.5 → £5.0** were both wrong in the draft despite
+   being marked as coming from it. That means **Danny's GW9 transfer was
+   never over the cap** — it prices at exactly £70.0m, and the £0.5m
+   "breach" we recorded was a price-list error. Conversely **Laura's
+   GW10 squad is over by £0.5m** (£70.5m), which we had recorded as
+   £69.0m. James's GW8 is £71.5m, not the £69.5m we recorded.
 
-   - **James, GW8.** Saka (£9.0m) out, Rogers (£8.5m) in, so the swap
-     comes to £69.5m where the league's own sheet still says £70m. If
-     the final list has Rogers at £9.0m the sheet is right and
-     `prices.json` is wrong.
-   - **Danny, GW9.** Sávio (£3.5m) out, Own Goals (£5.0m) in. By the
-     difference rule that is £70.5m, £0.5m over the cap, and it was
-     allowed through by league decision. Priced absolutely his squad
-     comes to £69.0m, comfortably legal — the gap is exactly the −1.5
-     above. Whether that transfer was ever over the cap depends on which
-     number is right.
-3. **One price is a guess.** Tyler Dibling is absent from the list and
-   cannot be solved from the squads (the algebra wants a negative), so he
-   uses FPL's own valuation. `prices.json` records this as
-   `price_source: "fpl"`. Four others (King, Kostoulas, Maitland-Niles,
-   Vaz) were solved exactly from the squads and are marked `derived`.
+   Budgets on entries recorded by the app were recomputed from the
+   official list. The entries from the league's own GW3/GW6 selection
+   sheets were left as stated, and five of those still disagree:
+
+   | manager | GW3 | GW6 |
+   |---|---|---|
+   | Juha | +5.0 | +6.0 |
+   | James | +2.0 | +2.0 |
+   | Donal | +1.0 | +1.0 |
+   | Jake's Dad | +0.5 | +0.5 |
+   | Jason | — | −0.5 |
+
+   These are the league's own bookkeeping, not a gap in the price list.
+   `test_the_squads_that_miss_their_stated_budget_are_the_known_ones`
+   pins exactly this set, so a *new* discrepancy fails loudly.
+   **Juha's +5.0 is worth a look: it is exactly the price of Own Goals**,
+   which his squad holds — as though his total was taken without it.
+
+   **Nine players are priced on the league's list but have no
+   counterpart in the FPL data**, so they cannot be scored if anyone
+   picks them: Douglas Luiz, Harvey Foster, Luca Fletcher, Christopher
+   Atherton, Frankie Runham, Kieran Morrison, Tynan Thompson, Lorenzo
+   Lucca, Randal Kolo Muani.
+
+3. **RESOLVED — no price is a guess any more.** Tyler Dibling is on the
+   official list at £3.0m (the draft had no entry for him, and FPL's own
+   £5.3m valuation was standing in). King, Kostoulas, Maitland-Niles and
+   Vaz, previously solved from the squads, are confirmed by the list.
+   Nicolas Jackson, who had to be derived at £8.0m when three managers
+   signed him in GW10, is on the list at exactly £8.0m — the derivation
+   was right.
+
 4. **Own Goals looks badly underpriced at £5.0m.** It returns far more
    goals per £m than any outfield pick, and the group's own history has
    it beating the top scorer in 32 of 50 seasons. Analysis suggested

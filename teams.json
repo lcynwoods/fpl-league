@@ -485,7 +485,7 @@
           "from": 9,
           "_note": "retroactive: recorded 2026-11-01, after GW9 had begun. Over the 70m cap by 0.5m, allowed by league decision.",
           "recorded": "2026-11-01T21:57:58+00:00",
-          "budget": 70.5,
+          "budget": 69.0,
           "out": [
             [
               403,
@@ -987,7 +987,7 @@
           "from": 8,
           "_note": "1 pick(s) changed in the window; recorded in the app",
           "recorded": "2026-10-24T10:27:54+00:00",
-          "budget": 69.5,
+          "budget": 71.5,
           "out": [
             [
               12,
@@ -1166,7 +1166,7 @@
           "from": 8,
           "_note": "1 pick(s) changed in the window; recorded in the app",
           "recorded": "2026-10-24T10:27:54+00:00",
-          "budget": 69.0,
+          "budget": 68.5,
           "out": [
             [
               12,
@@ -1456,7 +1456,7 @@
           "from": 8,
           "_note": "1 pick(s) changed in the window; recorded in the app",
           "recorded": "2026-10-24T10:27:54+00:00",
-          "budget": 69.0,
+          "budget": 75.0,
           "out": [
             [
               12,
@@ -1500,11 +1500,14 @@
         {
           "from": 10,
           "def_club": "Leeds",
-          "_note": "GW10 team-selection sheet; sheet states £70.0m, priced at £73.5m; OVER the £70m cap by £3.5m, allowed by league decision; club change applies from GW10 only",
+          "_note": "GW10 team-selection sheet, corrected 9 Nov on the organiser's account: out Coventry, Joao Pedro and Yalcouye; in Leeds, Gabriel M. and Pau Torres. Mbeumo and Own Goals both stay. The sheet's cells printed Joao Pedro in the Own Goals slot.",
           "recorded": "2026-11-06T22:30:21+00:00",
-          "budget": 73.5,
+          "budget": 69.5,
           "out": [
-            "OWN",
+            [
+              165,
+              "João Pedro"
+            ],
             [
               605,
               "Yalcouyé"
@@ -1533,10 +1536,7 @@
               464,
               "Wissa"
             ],
-            [
-              165,
-              "João Pedro"
-            ],
+            "OWN",
             [
               4,
               "Gabriel"
@@ -1549,7 +1549,8 @@
               34,
               "Pau"
             ]
-          ]
+          ],
+          "corrected": "2026-11-09T11:15:13+00:00"
         }
       ]
     },
@@ -1632,7 +1633,7 @@
           "gk_club": "Crystal Palace",
           "_note": "GW10 team-selection sheet; sheet states £68.0m, priced at £69.0m; club change applies from GW10 only",
           "recorded": "2026-11-06T22:30:21+00:00",
-          "budget": 69.0,
+          "budget": 70.5,
           "out": [
             [
               398,

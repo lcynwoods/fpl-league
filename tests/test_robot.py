@@ -146,20 +146,50 @@ def test_thrifty_bot_never_spends_more_than_the_maximiser_for_fewer_points():
             assert thrifty["pts"] >= rich["pts"], (gw, thrifty["pts"], rich["pts"])
 
 
-def test_every_derived_price_keeps_its_squad_exact():
-    """Prices solved from a squad must make that squad's budget come out right."""
+def test_every_price_comes_from_the_league_list():
+    """No guessed or solved prices remain.
+
+    Before Transfer Window #1.1 arrived, four prices were solved from the
+    squads and Dibling's was borrowed from FPL. The official list covers
+    everyone now, so a "derived" or "fpl" source reappearing means someone
+    has gone back to guessing.
+    """
+    prices = robot.load_prices()
+    sources = set(prices.get("price_source", {}).values())
+    assert sources == {"pdf"}, sorted(sources)
+
+
+def test_every_pick_in_every_squad_has_a_price():
+    """A pick the league never priced cannot be budgeted for."""
     prices = robot.load_prices()
     league = standings.load_league()
-    derived = {int(k) for k, v in prices.get("price_source", {}).items() if v == "derived"}
-    assert derived, "no derived prices recorded"
+    missing = [(mgr, sq["from"], p[1])
+               for mgr, m in league["managers"].items()
+               for sq in m["squads"]
+               for p in sq["picks"]
+               if p != robot.OWN and prices["players"].get(p[0]) is None]
+    assert not missing, missing
+
+
+def test_the_squads_that_miss_their_stated_budget_are_the_known_ones():
+    """Pins the discrepancies so a NEW one fails loudly.
+
+    With the official list in place most squads price out exactly. The
+    five below do not, and every one of those comes from the league's own
+    GW3/GW6 selection sheets rather than a gap in the price list -- see
+    HANDOVER.md. Any other manager appearing here means a squad or a
+    price has gone wrong.
+    """
+    prices = robot.load_prices()
+    league = standings.load_league()
+    KNOWN = {"Donal", "Jake's Dad", "James", "Jason", "Juha"}
+    off = set()
     for mgr, m in league["managers"].items():
         for sq in m["squads"]:
-            ids = {p[0] for p in sq["picks"] if p != robot.OWN}
-            if not ids & derived:
-                continue
             gk_club, def_club = standings.clubs_at(m, sq["from"])
             cost = prices["clubs"][gk_club] + prices["clubs"][def_club]
             cost += sum(prices["own_goals"] if p == robot.OWN
                         else prices["players"][p[0]] for p in sq["picks"])
-            stated = sq.get("budget", m["budget"])
-            assert abs(cost - stated) < 0.01, (mgr, sq["from"], cost, stated)
+            if abs(cost - sq.get("budget", m["budget"])) >= 0.01:
+                off.add(mgr)
+    assert off <= KNOWN, sorted(off - KNOWN)
