@@ -35,6 +35,13 @@
       "_note": "GW10 team-selection sheet, applied for the whole of GW10 by league decision although Everton 3-1 Coventry had already been played. Six managers changed a club, which the season-long rule does not allow; the new clubs are written onto the GW10 squads so GW3-9 keep the clubs actually fielded. Several squads exceed three changes and some exceed the £70m cap.",
       "closed": "2026-11-06T22:30:21+00:00",
       "rules_waived": true
+    },
+    {
+      "from": 15,
+      "status": "closed",
+      "opened": "2026-12-12T12:25:19+00:00",
+      "closed": "2026-12-12T12:25:19+00:00",
+      "_note": "emergency window: Gravenberch (LIV) injured, foot, no return date. Laura only; Declan Rice in. Recorded before the GW15 deadline (2026-12-12T13:30:00Z)."
     }
   ],
   "points": {
@@ -200,6 +207,51 @@
             [
               552,
               "Brobbey"
+            ],
+            [
+              124,
+              "Groß"
+            ],
+            "OWN",
+            [
+              230,
+              "Branthwaite"
+            ],
+            [
+              34,
+              "Pau"
+            ]
+          ]
+        },
+        {
+          "from": 12,
+          "_note": "correction: the GW10 selections sheet shows T. Barry, not Brobbey. Dated from GW12, the week the league's published table shows the change taking effect (GW11 is equally consistent; the totals are identical either way).",
+          "recorded": "2026-12-12T12:23:40+00:00",
+          "budget": 69.5,
+          "out": [
+            [
+              552,
+              "Brobbey"
+            ]
+          ],
+          "in": [
+            [
+              249,
+              "Barry"
+            ]
+          ],
+          "picks": [
+            [
+              399,
+              "Cherki"
+            ],
+            [
+              426,
+              "B.Fernandes"
+            ],
+            [
+              249,
+              "Barry"
             ],
             [
               124,
@@ -548,6 +600,51 @@
             [
               165,
               "João Pedro"
+            ],
+            [
+              166,
+              "N.Jackson"
+            ],
+            [
+              464,
+              "Wissa"
+            ],
+            "OWN",
+            [
+              4,
+              "Gabriel"
+            ],
+            [
+              391,
+              "Gvardiol"
+            ]
+          ]
+        },
+        {
+          "from": 12,
+          "_note": "correction: the GW10 selections sheet shows Calvert-Lewin, not Joao Pedro. Dated from GW12 only -- GW10 and GW11 keep the squad as recorded, pending a separate question about GW11. Does not close the remaining 1-goal gap in GW14, where the league credits Danny with a goal the API gives to neither Calvert-Lewin nor Gabriel.",
+          "recorded": "2026-12-14T13:43:41+00:00",
+          "budget": 67.5,
+          "out": [
+            [
+              165,
+              "João Pedro"
+            ]
+          ],
+          "in": [
+            [
+              346,
+              "Calvert-Lewin"
+            ]
+          ],
+          "picks": [
+            [
+              379,
+              "Isak"
+            ],
+            [
+              346,
+              "Calvert-Lewin"
             ],
             [
               166,
@@ -1700,6 +1797,54 @@
               "Grealish"
             ]
           ]
+        },
+        {
+          "from": 15,
+          "_note": "Gravenberch (foot injury, no return date) replaced by Declan Rice, from GW15. By the difference rule this reads GBP71.5m, over the GBP70m cap -- but it is GBP69.0m against the sheet's own GBP68m total for Laura. See the unresolved GBP2.5m pricing gap on this squad.",
+          "recorded": "2026-12-12T12:23:40+00:00",
+          "budget": 71.5,
+          "out": [
+            [
+              371,
+              "Gravenberch"
+            ]
+          ],
+          "in": [
+            [
+              13,
+              "Rice"
+            ]
+          ],
+          "picks": [
+            [
+              167,
+              "Delap"
+            ],
+            [
+              366,
+              "Wirtz"
+            ],
+            [
+              569,
+              "Gonzalo"
+            ],
+            [
+              594,
+              "David"
+            ],
+            [
+              13,
+              "Rice"
+            ],
+            [
+              345,
+              "Tanaka"
+            ],
+            [
+              238,
+              "Grealish"
+            ]
+          ]
         }
       ]
     },
@@ -2168,6 +2313,62 @@
             [
               439,
               "Šeško"
+            ],
+            [
+              136,
+              "Welbeck"
+            ],
+            [
+              98,
+              "Janelt"
+            ],
+            [
+              116,
+              "Dunk"
+            ],
+            [
+              34,
+              "Pau"
+            ]
+          ]
+        },
+        {
+          "from": 12,
+          "_note": "correction: the GW10 selections sheet shows Jackson and Tavernier, not Joao Pedro and Sesko. Dated from GW12 to match the league's published table (GW11 is equally consistent). The difference rule gives GBP68.0m, which is exactly the sheet's stated total.",
+          "recorded": "2026-12-12T12:23:40+00:00",
+          "budget": 68.0,
+          "out": [
+            [
+              165,
+              "João Pedro"
+            ],
+            [
+              439,
+              "Šeško"
+            ]
+          ],
+          "in": [
+            [
+              166,
+              "N.Jackson"
+            ],
+            [
+              68,
+              "Tavernier"
+            ]
+          ],
+          "picks": [
+            [
+              166,
+              "N.Jackson"
+            ],
+            [
+              346,
+              "Calvert-Lewin"
+            ],
+            [
+              68,
+              "Tavernier"
             ],
             [
               136,

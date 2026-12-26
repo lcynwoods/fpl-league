@@ -193,6 +193,25 @@ def current_clubs(manager):
     return clubs_at(manager, latest)
 
 
+def pick_name(pick):
+    """The name a pick is shown under. The division pick has no player."""
+    return "Own Goals" if pick == OWN_GOALS else pick[1]
+
+
+def current_picks(manager):
+    """The picks in force now, as names.
+
+    Mirrors current_clubs: the latest entry wins even when its `from`
+    gameweek has not been played yet, so a window recorded for an upcoming
+    gameweek reads as the squad they hold. Names, not ids, because that is
+    what the week-by-week scorers carry -- both come from pick_name, so a
+    name matches on both sides.
+    """
+    latest = max((s["from"] for s in manager["squads"]), default=0)
+    squad = _squad_at(manager["squads"], latest)
+    return [pick_name(p) for p in squad["picks"]] if squad else []
+
+
 def goals_by_gameweek(weeks, adjustments=(), ttl=fpl.CACHE_TTL):
     """{gameweek: {player id: goals}} for the whole league.
 
@@ -313,7 +332,7 @@ def build(ttl=fpl.CACHE_TTL):
                 "pending": pending,
                 "own_pending": own_pending,
                 "scorers": [
-                    {"name": "Own Goals" if pick == OWN_GOALS else pick[1],
+                    {"name": pick_name(pick),
                      "goals": own.get(gw, 0) if pick == OWN_GOALS
                               else goals.get(pick[0], {}).get(gw, 0)}
                     for pick in squad["picks"]
@@ -324,6 +343,7 @@ def build(ttl=fpl.CACHE_TTL):
             "manager": name,
             "gk_club": now_gk,
             "def_club": now_def,
+            "current_picks": current_picks(m),
             "budget": m["budget"],
             "weeks": weeks,
             "unscorable": unscorable,

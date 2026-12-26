@@ -204,6 +204,15 @@
   .sq { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2px 0; }
   .sq .g { font-variant-numeric: tabular-nums; font-weight: 600; }
   .sq.own { font-style: italic; }
+  /* Picks no longer in the squad: still counted, but visibly out of it. */
+  .sq.gone { color: var(--text-muted); }
+  .sq.gone .g { font-weight: 500; }
+  .sq.held span:first-child::before {
+    content: ""; display: inline-block; width: 3px; height: 11px; margin-right: 7px;
+    vertical-align: -1px; border-radius: 2px; background: var(--series-1);
+  }
+  .detail h5.gonehead { margin: 9px 0 3px; padding-top: 7px; font-weight: 600;
+                        border-top: 1px solid var(--border); }
 
   .robot { padding: 12px 18px 16px; font-size: 14px; }
   .robot .line { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
@@ -689,10 +698,7 @@ function detail(r) {
     </div>
     <div>
       <h4>Squad &middot; goals in this range</h4>
-      ${aggregate(r).map((s) => `
-        <div class="sq${s.name === "Own Goals" ? " own" : ""}">
-          <span>${s.name}</span><span class="g${s.goals ? "" : " zero"}">${s.goals}</span>
-        </div>`).join("")}
+      ${squadList(r)}
       <div class="sq" style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px">
         <span style="color:var(--text-muted)">${clubPair(r.src.gk_club, r.src.def_club)} conceded</span>
         <span class="g">${r.ga}</span>
@@ -701,12 +707,47 @@ function detail(r) {
   </div></td></tr>`;
 }
 
-/** Goals per pick across the selected weeks. */
+/** Goals per pick across the selected weeks, squad held now first.
+
+    Over a range that crosses a transfer window this list is everyone who
+    played for them in it, which is more names than a squad holds -- so each
+    one is marked with whether they are still in it. */
 function aggregate(r) {
   const by = new Map();
   for (const w of r.weeks)
     for (const s of w.scorers) by.set(s.name, (by.get(s.name) || 0) + s.goals);
-  return [...by].map(([name, goals]) => ({ name, goals })).sort((a, b) => b.goals - a.goals);
+  const held = new Set(r.src.current_picks || []);
+  // Someone brought in for a gameweek outside this range has no scored weeks
+  // in it, but is in the squad all the same: listed with no number, rather
+  // than leaving the squad a man short or crediting them with nobody's 0.
+  for (const name of held) if (!by.has(name)) by.set(name, null);
+  const goalsOf = (s) => (s.goals === null ? -1 : s.goals);
+  // No current squad in the payload: say nothing about who is in it.
+  return [...by].map(([name, goals]) => ({ name, goals, held: !held.size || held.has(name) }))
+    .sort((a, b) => (b.held - a.held) || goalsOf(b) - goalsOf(a));
+}
+
+/** The squad list: the picks they hold now, then anyone transferred out.
+
+    Marked up only when both groups exist. A range inside one transfer
+    window is the whole squad and nothing else, and marking every row
+    "still in the squad" there would say nothing. */
+function squadList(r) {
+  const all = aggregate(r);
+  const gone = all.filter((s) => !s.held);
+  const line = (s) => `
+    <div class="sq${gone.length ? (s.held ? " held" : " gone") : ""}${
+      s.name === "Own Goals" ? " own" : ""}">
+      <span>${s.name}</span>
+      ${s.goals === null
+        ? `<span class="g zero" title="Not in the squad for any of these gameweeks">\u2013</span>`
+        : `<span class="g${s.goals ? "" : " zero"}">${s.goals}</span>`}
+    </div>`;
+  if (!gone.length) return all.map(line).join("");
+  return all.filter((s) => s.held).map(line).join("")
+    + `<h5 class="minih gonehead" title="Scored for them in this range, but transferred out since">`
+    + `Transferred out</h5>`
+    + gone.map(line).join("");
 }
 
 function chart(table) {

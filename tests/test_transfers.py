@@ -211,11 +211,17 @@ def test_the_real_league_has_one_closed_window():
 # --- against the real league (uses the API cache) ---------------------------
 
 def _real_window_league():
-    """The real league with a window for the gameweek after the last played."""
+    """The real league with a window for the gameweek after the last played.
+
+    A squad may already be recorded for a gameweek that has not been played
+    -- an injury replacement taken before the deadline -- and a window has to
+    come after every recorded squad, so the later of the two is what counts.
+    """
     import robot
     league = standings.load_league()
     data = standings.build()
-    gw = max(data["played"]) + 1
+    recorded = max(s["from"] for m in league["managers"].values() for s in m["squads"])
+    gw = max(max(data["played"]), recorded) + 1
     far = {gw: "2999-01-01T00:00:00Z"}
     for w in league.get("windows", []):
         w["status"] = "closed"
